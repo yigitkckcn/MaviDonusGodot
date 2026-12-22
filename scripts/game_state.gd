@@ -353,7 +353,9 @@ func reset_all_data() -> void:
 	_init_default_quests()
 
 	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(SAVE_PATH)
+		var user_dir := DirAccess.open("user://")
+		if user_dir:
+			user_dir.remove(SAVE_PATH.get_file())
 
 	recalculate_pickup_radius()
 	update_emission_for_current_round()

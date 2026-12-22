@@ -1,0 +1,178 @@
+name: Çoklu Platform Export & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+      - "Versiyon*"
+      - "versiyon*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release sürüm etiketi (ör. v1.0.0)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASE_TAG: "4.7.2-stable"
+  EXPORT_DIR: "build/release"
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/') ||
+      contains(github.event.head_commit.message, 'versiyon') ||
+      contains(github.event.head_commit.message, 'VERSİYON')
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Sürüm etiketini belirle
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.version }}" ]; then
+            VERSION="${{ inputs.version }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            MSG="$(git log -1 --pretty=%B)"
+            PARSED="$(echo "$MSG" | grep -ioE 'vers[iİı]yon[[:space:]-]*v?[0-9]+(\.[0-9]+){1,2}' | head -n1 | grep -oE '[0-9]+(\.[0-9]+){1,2}' || true)"
+            if [ -n "$PARSED" ]; then
+              VERSION="v${PARSED}"
+            else
+              VERSION="v1.0.${GITHUB_RUN_NUMBER}"
+            fi
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Seçilen sürüm: ${VERSION}"
+
+      - name: Godot ve Export Template'leri kur
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64.zip"
+          TEMPLATES_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}/Godot_v${GODOT_RELEASE_TAG}_export_templates.tpz"
+
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+          echo "Godot indiriliyor: ${GODOT_URL}"
+          curl -fSL -o /tmp/godot.zip "$GODOT_URL"
+          unzip -q -o /tmp/godot.zip -d "$HOME/.local/bin"
+          mv -f "$HOME/.local/bin/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          rm -f /tmp/godot.zip
+
+          echo "Export templates indiriliyor: ${TEMPLATES_URL}"
+          curl -fSL -o /tmp/templates.tpz "$TEMPLATES_URL"
+          unzip -q -o /tmp/templates.tpz -d /tmp/godot_templates
+          mv -f /tmp/godot_templates/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          rm -rf /tmp/templates.tpz /tmp/godot_templates
+
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/godot" --version
+
+      - name: Proje varlıklarını içe aktar
+        shell: bash
+        run: godot --headless --path . --import
+
+      - name: Web, Linux, Windows ve macOS export al
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.meta.outputs.version }}"
+          mkdir -p "$EXPORT_DIR" build/web build/linux build/windows build/macos
+
+          echo "==> Web"
+          godot --headless --path . --export-release "Web" "build/web/index.html"
+          (cd build/web && zip -r "../../${EXPORT_DIR}/MaviDonus-${VERSION}-web.zip" .)
+
+          echo "==> Linux"
+          godot --headless --path . --export-release "Linux" "build/linux/MaviDonus.x86_64"
+          (cd build/linux && zip -r "../../${EXPORT_DIR}/MaviDonus-${VERSION}-linux.zip" .)
+
+          echo "==> Windows Desktop"
+          godot --headless --path . --export-release "Windows Desktop" "build/windows/MaviDonus.exe"
+          (cd build/windows && zip -r "../../${EXPORT_DIR}/MaviDonus-${VERSION}-windows.zip" .)
+
+          echo "==> macOS"
+          godot --headless --path . --export-release "macOS" "build/macos/MaviDonus.zip"
+          cp -f "build/macos/MaviDonus.zip" "${EXPORT_DIR}/MaviDonus-${VERSION}-macos.zip"
+
+      - name: Android APK export al (isteğe bağlı / en iyi çaba)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.meta.outputs.version }}"
+          mkdir -p build/android "$HOME/.android" "$HOME/.config/godot"
+
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          JAVA_PATH="${JAVA_HOME:-}"
+          if [ -z "$SDK_PATH" ] || [ -z "$JAVA_PATH" ]; then
+            echo "Android SDK veya JAVA_HOME bulunamadı; Android APK atlanıyor."
+            exit 1
+          fi
+
+          cat <<EOF > "$HOME/.config/godot/editor_settings-4.7.tres"
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_PATH}"
+          export/android/android_sdk_path = "${SDK_PATH}"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+          godot --headless --path . --export-release "Android" "build/android/MaviDonus.apk"
+          cp -f "build/android/MaviDonus.apk" "${EXPORT_DIR}/MaviDonus-${VERSION}-android.apk"
+
+      - name: Oluşturulan paketleri listele
+        shell: bash
+        run: ls -lh "$EXPORT_DIR"
+
+      - name: GitHub Release oluştur ve paketleri yükle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.meta.outputs.version }}"
+          NOTES=$(cat <<EOF
+          Otomatik çoklu platform sürümü: **${VERSION}**
+
+          - **Web:** \`MaviDonus-${VERSION}-web.zip\` (HTML5 / WebGL2)
+          - **Linux:** \`MaviDonus-${VERSION}-linux.zip\` (\`x86_64\`)
+          - **Windows:** \`MaviDonus-${VERSION}-windows.zip\` (\`x86_64\`)
+          - **macOS:** \`MaviDonus-${VERSION}-macos.zip\` (universal, imzasız — ilk açılışta sağ tık → Aç)
+          - **Android (oluşturulduysa):** \`MaviDonus-${VERSION}-android.apk\` (debug anahtarıyla imzalı)
+          EOF
+          )
+
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" "${EXPORT_DIR}"/* --clobber
+          else
+            gh release create "$VERSION" "${EXPORT_DIR}"/* \
+              --target "${GITHUB_SHA}" \
+              --title "Mavi Dönüş ${VERSION}" \
+              --notes "$NOTES"
+          fi

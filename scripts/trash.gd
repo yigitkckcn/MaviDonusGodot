@@ -154,7 +154,13 @@ func _apply_random_texture() -> void:
 	else:
 		trash_sprite.scale = Vector2.ONE * (44.0 / maxf(longest_side, 1.0))
 	# Eski görsellerde geniş şeffaf kenarlar var; görünen atığın üstünü koru.
-	var used := chosen_texture.get_image().get_used_rect()
+	var img := chosen_texture.get_image()
+	if img == null:
+		_surface_clearance = 32.0
+		return
+	if img.is_compressed():
+		img.decompress()
+	var used := img.get_used_rect()
 	var top := (used.position.y - image_size.y * 0.5) * trash_sprite.scale.y
 	var left := (used.position.x - image_size.x * 0.5) * trash_sprite.scale.x
 	var right := (used.end.x - image_size.x * 0.5) * trash_sprite.scale.x
