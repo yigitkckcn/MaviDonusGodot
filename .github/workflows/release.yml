@@ -143,6 +143,10 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="${HOME}/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="android"
+
           godot --headless --path . --export-release "Android" "build/android/MaviDonus.apk"
           cp -f "build/android/MaviDonus.apk" "${EXPORT_DIR}/MaviDonus-${VERSION}-android.apk"
 
