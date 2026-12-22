@@ -99,11 +99,11 @@ jobs:
 
           echo "==> Linux"
           godot --headless --path . --export-release "Linux" "build/linux/MaviDonus.x86_64"
-          (cd build/linux && zip -r "../../${EXPORT_DIR}/MaviDonus-${VERSION}-linux.zip" .)
+          cp -f "build/linux/MaviDonus.x86_64" "${EXPORT_DIR}/MaviDonus-${VERSION}-linux.x86_64"
 
           echo "==> Windows Desktop"
           godot --headless --path . --export-release "Windows Desktop" "build/windows/MaviDonus.exe"
-          (cd build/windows && zip -r "../../${EXPORT_DIR}/MaviDonus-${VERSION}-windows.zip" .)
+          cp -f "build/windows/MaviDonus.exe" "${EXPORT_DIR}/MaviDonus-${VERSION}-windows.exe"
 
           echo "==> macOS"
           godot --headless --path . --export-release "macOS" "build/macos/MaviDonus.zip"
@@ -164,16 +164,17 @@ jobs:
           NOTES=$(cat <<EOF
           Otomatik çoklu platform sürümü: **${VERSION}**
 
-          - **Web:** \`MaviDonus-${VERSION}-web.zip\` (HTML5 / WebGL2)
-          - **Linux:** \`MaviDonus-${VERSION}-linux.zip\` (\`x86_64\`)
-          - **Windows:** \`MaviDonus-${VERSION}-windows.zip\` (\`x86_64\`)
-          - **macOS:** \`MaviDonus-${VERSION}-macos.zip\` (universal, imzasız — ilk açılışta sağ tık → Aç)
-          - **Android (oluşturulduysa):** \`MaviDonus-${VERSION}-android.apk\` (debug anahtarıyla imzalı)
+          - **Windows:** \`MaviDonus-${VERSION}-windows.exe\` (\`x86_64\`, tek dosya)
+          - **Linux:** \`MaviDonus-${VERSION}-linux.x86_64\` (\`x86_64\`, tek dosya — \`chmod +x\` ile çalıştır)
+          - **Android (oluşturulduysa):** \`MaviDonus-${VERSION}-android.apk\` (doğrudan kurulabilir)
+          - **macOS:** \`MaviDonus-${VERSION}-macos.zip\` (\`.app\` klasör olduğu için arşiv; imzasız — ilk açılışta sağ tık → Aç)
+          - **Web:** \`MaviDonus-${VERSION}-web.zip\` (HTML5 çoklu dosya içerdiği için arşiv)
           EOF
           )
 
           if gh release view "$VERSION" >/dev/null 2>&1; then
             gh release upload "$VERSION" "${EXPORT_DIR}"/* --clobber
+            gh release edit "$VERSION" --notes "$NOTES"
           else
             gh release create "$VERSION" "${EXPORT_DIR}"/* \
               --target "${GITHUB_SHA}" \

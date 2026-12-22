@@ -26,8 +26,14 @@ export_and_zip() {
 }
 
 export_and_zip "Web"             "build/web/index.html"         "build/web"     "MaviDonus-${VERSION}-web.zip"
-export_and_zip "Linux"           "build/linux/MaviDonus.x86_64" "build/linux"   "MaviDonus-${VERSION}-linux.zip"
-export_and_zip "Windows Desktop" "build/windows/MaviDonus.exe"  "build/windows" "MaviDonus-${VERSION}-windows.zip"
+
+echo "==> Export: Linux -> build/linux/MaviDonus.x86_64"
+"$GODOT_BIN" --headless --path . --export-release "Linux" "build/linux/MaviDonus.x86_64"
+cp -f "build/linux/MaviDonus.x86_64" "$RELEASE_DIR/MaviDonus-${VERSION}-linux.x86_64"
+
+echo "==> Export: Windows Desktop -> build/windows/MaviDonus.exe"
+"$GODOT_BIN" --headless --path . --export-release "Windows Desktop" "build/windows/MaviDonus.exe"
+cp -f "build/windows/MaviDonus.exe" "$RELEASE_DIR/MaviDonus-${VERSION}-windows.exe"
 
 echo "==> Export: macOS -> build/macos/MaviDonus.zip"
 "$GODOT_BIN" --headless --path . --export-release "macOS" "build/macos/MaviDonus.zip"

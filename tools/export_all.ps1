@@ -16,8 +16,8 @@ New-Item -ItemType Directory -Force -Path "build/web", "build/linux", "build/win
 
 $Presets = @(
     @{ Name = "Web";             Out = "build/web/index.html";           Zip = "MaviDonus-$Version-web.zip";     Dir = "build/web" },
-    @{ Name = "Linux";           Out = "build/linux/MaviDonus.x86_64";   Zip = "MaviDonus-$Version-linux.zip";   Dir = "build/linux" },
-    @{ Name = "Windows Desktop"; Out = "build/windows/MaviDonus.exe";    Zip = "MaviDonus-$Version-windows.zip"; Dir = "build/windows" },
+    @{ Name = "Linux";           Out = "build/linux/MaviDonus.x86_64";   Copy = "MaviDonus-$Version-linux.x86_64" },
+    @{ Name = "Windows Desktop"; Out = "build/windows/MaviDonus.exe";    Copy = "MaviDonus-$Version-windows.exe" },
     @{ Name = "macOS";           Out = "build/macos/MaviDonus.zip";      Copy = "MaviDonus-$Version-macos.zip" }
 )
 
